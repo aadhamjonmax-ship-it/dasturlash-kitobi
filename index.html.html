@@ -352,6 +352,34 @@
     @media (prefers-reduced-motion: reduce) {
       .lesson-confetti-piece { display: none !important; }
     }
+
+    @keyframes lessonSparkleBurst {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.05) rotate(0deg); }
+      18% { opacity: 1; transform: translate(-50%, -50%) scale(1.15) rotate(45deg); }
+      100% { opacity: 0; transform: translate(calc(-50% + var(--sparkle-dx)), calc(-50% + var(--sparkle-dy))) scale(0.12) rotate(180deg); }
+    }
+    .lesson-sparkle-burst {
+      position: fixed;
+      left: var(--sparkle-origin-x);
+      top: var(--sparkle-origin-y);
+      width: 0;
+      height: 0;
+      z-index: 110;
+      pointer-events: none;
+    }
+    .lesson-sparkle-piece {
+      position: absolute;
+      display: block;
+      color: var(--sparkle-color);
+      font-size: var(--sparkle-size);
+      line-height: 1;
+      text-shadow: 0 0 12px var(--sparkle-color);
+      will-change: transform, opacity;
+      animation: lessonSparkleBurst var(--sparkle-duration) cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lesson-sparkle-burst { display: none !important; }
+    }
   </style>
 </head>
 <body class="bg-surface-light text-slate-900 dark:bg-surface-dark dark:text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
@@ -5025,6 +5053,32 @@
       renderLanguagesStatsPanel();
     }
 
+    function playLessonSparkleBurst() {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      const card = document.getElementById('activeLessonCard');
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      const burst = document.createElement('div');
+      burst.className = 'lesson-sparkle-burst';
+      burst.style.setProperty('--sparkle-origin-x', `${rect.left + rect.width / 2}px`);
+      burst.style.setProperty('--sparkle-origin-y', `${rect.top + Math.min(rect.height / 2, 180)}px`);
+      const colors = ['#a78bfa', '#22d3ee', '#34d399', '#fbbf24', '#f472b6'];
+      for (let i = 0; i < 14; i += 1) {
+        const angle = (Math.PI * 2 * i) / 14 + Math.random() * 0.25;
+        const distance = 45 + Math.random() * 100;
+        const sparkle = document.createElement('span');
+        sparkle.className = 'lesson-sparkle-piece';
+        sparkle.textContent = i % 3 === 0 ? '✦' : '✧';
+        sparkle.style.setProperty('--sparkle-color', colors[i % colors.length]);
+        sparkle.style.setProperty('--sparkle-size', `${10 + Math.random() * 10}px`);
+        sparkle.style.setProperty('--sparkle-dx', `${Math.cos(angle) * distance}px`);
+        sparkle.style.setProperty('--sparkle-dy', `${Math.sin(angle) * distance}px`);
+        sparkle.style.setProperty('--sparkle-duration', `${650 + Math.random() * 300}ms`);
+        burst.appendChild(sparkle);
+      }
+      document.body.appendChild(burst);
+      window.setTimeout(() => burst.remove(), 1100);
+    }
     function selectLesson(lessonId) {
       const lessons = getCurrentLessons();
       if (!lessons.some((l) => l.id === lessonId)) return;
@@ -5032,6 +5086,7 @@
       saveState();
       renderLessonList();
       renderLessonView();
+      playLessonSparkleBurst();
     }
 
     function toggleBookmarkLesson() {
@@ -5464,6 +5519,7 @@
   </script>
 </body>
 </html>
+
 
 
 
