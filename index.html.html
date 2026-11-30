@@ -6,7 +6,7 @@
   <meta name="author" content="Adhamjon Maxmudjanov" />
   <title>Dasturlash Elektron Kitobi — Python, HTML, CSS, C++, JavaScript</title>
   <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com" defer></script>
   <!-- Inter Font -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -325,6 +325,32 @@
       html {
         scroll-behavior: auto;
       }
+    }
+
+    .code-token-keyword { color: #c4b5fd; font-weight: 700; }
+    .code-token-string { color: #86efac; }
+    .code-token-comment { color: #94a3b8; font-style: italic; }
+    .code-token-number { color: #fbbf24; }
+    .code-token-function { color: #67e8f9; }
+    .code-token-tag { color: #7dd3fc; }
+
+    @keyframes lessonConfettiFall {
+      0% { transform: translate3d(0, -20px, 0) rotate(0deg); opacity: 1; }
+      100% { transform: translate3d(var(--confetti-dx), 100vh, 0) rotate(var(--confetti-rot)); opacity: 0; }
+    }
+    .lesson-confetti-piece {
+      position: fixed;
+      top: -20px;
+      left: var(--confetti-left);
+      width: 8px;
+      height: 13px;
+      z-index: 100;
+      pointer-events: none;
+      border-radius: 2px;
+      animation: lessonConfettiFall var(--confetti-duration) ease-in forwards;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lesson-confetti-piece { display: none !important; }
     }
   </style>
 </head>
@@ -726,7 +752,10 @@
           </div>
         </div>
 
-        <div id="lessonTheory" class="space-y-4 text-slate-700 dark:text-slate-200 leading-relaxed"></div>
+
+        <p class="mb-4 -mt-4 text-[11px] text-slate-500 dark:text-slate-400 sm:hidden" aria-label="Darsni surib almashtirish mumkin">
+          ← yoki → surib, darsni almashtiring
+        </p>        <div id="lessonTheory" class="space-y-4 text-slate-700 dark:text-slate-200 leading-relaxed"></div>
 
         <!-- Daily life analogy & Pitfalls -->
         <div id="lessonAnalogyAndPitfalls" class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -4013,6 +4042,37 @@
       `;
     }
 
+    function highlightCodeSample(source, languageId) {
+      const code = String(source || '');
+      const tokenPattern = languageId === 'html'
+        ? /(<!--[\s\S]*?-->|<\/?[A-Za-z][^>]*>|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g
+        : /\/\*[\s\S]*?\*\/|\/\/[^\r\n]*|#[^\r\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*\b/g;
+      const keywords = {
+        python: new Set(['and','as','assert','async','await','break','class','continue','def','del','elif','else','except','False','finally','for','from','global','if','import','in','is','lambda','None','nonlocal','not','or','pass','raise','return','True','try','while','with','yield']),
+        javascript: new Set(['async','await','break','case','catch','class','const','continue','default','else','export','extends','false','for','from','function','if','import','let','new','null','return','static','this','throw','true','try','var','while']),
+        cpp: new Set(['auto','bool','break','case','catch','char','class','const','continue','default','do','double','else','float','for','if','include','int','long','namespace','new','private','public','return','short','static','std','string','struct','switch','try','void','while']),
+        css: new Set(['align-items','animation','background','border','color','display','flex','font-family','font-size','gap','grid','height','justify-content','margin','padding','position','transform','width'])
+      };
+      const keywordSet = keywords[languageId] || new Set();
+      let result = '';
+      let lastIndex = 0;
+      for (const match of code.matchAll(tokenPattern)) {
+        const token = match[0];
+        const index = match.index;
+        result += escapeHtml(code.slice(lastIndex, index));
+        let tokenClass = '';
+        if (languageId === 'html' && (token.startsWith('<') || token.startsWith('<!--'))) tokenClass = 'code-token-tag';
+        else if (token.startsWith('//') || token.startsWith('/*') || (languageId === 'python' && token.startsWith('#'))) tokenClass = 'code-token-comment';
+        else if (/^["'`]/.test(token)) tokenClass = 'code-token-string';
+        else if (/^\d/.test(token)) tokenClass = 'code-token-number';
+        else if (keywordSet.has(token)) tokenClass = 'code-token-keyword';
+        else if (/^[A-Za-z_$][\w$]*$/.test(token) && /^\s*\(/.test(code.slice(index + token.length))) tokenClass = 'code-token-function';
+        result += tokenClass ? `<span class="${tokenClass}">${escapeHtml(token)}</span>` : escapeHtml(token);
+        lastIndex = index + token.length;
+      }
+      result += escapeHtml(code.slice(lastIndex));
+      return result;
+    }
     function renderLessonView() {
       const lang = getCurrentLanguage();
       const lessons = getCurrentLessons();
@@ -4095,7 +4155,7 @@
       }
 
       const codeBlock = document.getElementById('lessonCodeBlock');
-      if (codeBlock) codeBlock.textContent = lesson.code || '';
+      if (codeBlock) codeBlock.innerHTML = highlightCodeSample(lesson.code || '', lang.id);
 
       const outputBox = document.getElementById('codeOutputBox');
       if (outputBox) outputBox.classList.add('hidden');
@@ -4987,6 +5047,22 @@
       );
     }
 
+    function celebrateLessonCompletion() {
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      if ('vibrate' in navigator) navigator.vibrate(18);
+      const colors = ['#818cf8', '#34d399', '#fbbf24', '#f472b6', '#38bdf8'];
+      for (let i = 0; i < 36; i += 1) {
+        const piece = document.createElement('span');
+        piece.className = 'lesson-confetti-piece';
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.setProperty('--confetti-left', `${Math.random() * 100}vw`);
+        piece.style.setProperty('--confetti-dx', `${Math.round((Math.random() - 0.5) * 220)}px`);
+        piece.style.setProperty('--confetti-rot', `${Math.round(Math.random() * 900 - 450)}deg`);
+        piece.style.setProperty('--confetti-duration', `${1.1 + Math.random() * 0.8}s`);
+        document.body.appendChild(piece);
+        window.setTimeout(() => piece.remove(), 2100);
+      }
+    }
     function toggleCompleteLesson() {
       const lesson = getCurrentLesson();
       if (!lesson) return;
@@ -4997,6 +5073,7 @@
       const today = getTodayIso();
       state.dailyCompletedMap[today] = state.dailyCompletedMap[today] || 0;
       if (!wasDone) {
+        celebrateLessonCompletion();
         state.dailyCompletedMap[today] += 1;
         if (state.lastActiveDate !== today) {
           state.streakDays = (state.streakDays || 1) + 1;
@@ -5118,7 +5195,36 @@
       });
     }
 
+    function bindLessonSwipeNavigation() {
+      const card = document.getElementById('activeLessonCard');
+      if (!card) return;
+      let startX = null;
+      let startY = 0;
+      card.addEventListener('touchstart', (event) => {
+        if (event.touches.length !== 1 || event.target.closest('button, a, input, textarea, select, pre, code')) return;
+        startX = event.touches[0].clientX;
+        startY = event.touches[0].clientY;
+      }, { passive: true });
+      card.addEventListener('touchend', (event) => {
+        if (startX === null || !event.changedTouches.length) return;
+        const dx = event.changedTouches[0].clientX - startX;
+        const dy = event.changedTouches[0].clientY - startY;
+        startX = null;
+        startY = 0;
+        if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+        const lessons = getCurrentLessons();
+        const current = getCurrentLesson();
+        const index = lessons.findIndex((item) => item.id === current?.id);
+        const next = dx < 0 ? lessons[index + 1] : lessons[index - 1];
+        if (next) {
+          selectLesson(next.id);
+          document.getElementById('activeLessonCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, { passive: true });
+      card.addEventListener('touchcancel', () => { startX = null; startY = null; }, { passive: true });
+    }
     function bindEvents() {
+      bindLessonSwipeNavigation();
       window.addEventListener('scroll', updateScrollProgress, { passive: true });
       document.getElementById('scrollToTopBtn')?.addEventListener('click', () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -5197,10 +5303,12 @@
 
       document.getElementById('heroContinueBtn')?.addEventListener('click', () => {
         const lessons = getCurrentLessons();
+        const currentLesson = getCurrentLesson();
         const nextIncomplete = lessons.find((l) => !state.completedLessons[l.id]);
-        if (nextIncomplete) {
-          selectLesson(nextIncomplete.id);
-        }
+        const resumeLesson = currentLesson && !state.completedLessons[currentLesson.id]
+          ? currentLesson
+          : (nextIncomplete || currentLesson);
+        if (resumeLesson) selectLesson(resumeLesson.id);
         closeMobileSidebar();
         document.getElementById('activeLessonCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
@@ -5356,3 +5464,6 @@
   </script>
 </body>
 </html>
+
+
+
